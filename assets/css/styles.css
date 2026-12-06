@@ -16,8 +16,6 @@
   --fade-in-duration: 0.4s;
   --close-button-transition: 0.2s;
   --replay-button-hover-duration: 0.3s;
-  --last-marble-opacity-delay: 0.3s;
-  --last-marble-opacity-duration: 0.1s;
 }
 
 html,
@@ -141,15 +139,12 @@ main {
   font-size: 22px;
   background: #d6d6d6;
   visibility: hidden;
-  max-height: 128px;
+  /* Centered without a CSS transform: the animation (GSAP) owns <main>'s transform. */
   left: 50%;
-  transform: translateX(-50%);
-  transform-origin: center center;
+  margin-left: -418.5px; /* half of the width */
 }
 main.active {
   visibility: visible;
-  max-height: 100%;
-  transition: max-height 1s;
 }
 section {
   display: flex;
@@ -297,14 +292,22 @@ section:nth-child(2) .col.col-left img {
   left: 400px;
   width: 134px;
   height: 134px;
-  background-image: url('../images/static-image-small.png');
-  background-size: 134px auto;
+  background: #d6d6d6;
   border-radius: 50%;
+  overflow: hidden;
+  /* clip-path as well: overflow + border-radius alone can leak in Safari while rotating */
+  clip-path: circle(50%);
 }
-.marble.last-marble-hiding {
-  opacity: 1;
-  transition: opacity var(--last-marble-opacity-duration)
-    var(--last-marble-opacity-delay);
+/* Shrunken live copy of the CV inside each marble (filled in by app.js) */
+.marble-cv {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 837px;
+  font-size: 22px;
+  background: #d6d6d6;
+  transform-origin: 0 0;
+  pointer-events: none;
 }
 body.font-mode {
   font-family: Arial, Helvetica, sans-serif;

@@ -4,14 +4,8 @@
 
 ## updating
 
-- to update you ll have to manually update the html and take screenshots and paste these screenshots into a single file
-  or just zoom out and take only one screenshot to speed up
-- before taking screenshot remove the change font button
-
-## long tall picture
-
-- it used to be 849px wide but looks like smaller sizes will work too, just marbles will be uglier
+- just edit the CV in `index.html` (inside `<main>`). No screenshot is needed anymore:
+  the falling marbles show a live, shrunken copy of the HTML, and the last marble
+  is the real CV, which grows into the full page.
 
 ## if you want you can use Koala to turn scss into min.css
-
-## is it needed to update page's height to new image's height? Doesn't look like
