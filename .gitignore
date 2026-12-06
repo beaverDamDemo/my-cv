@@ -26,3 +26,6 @@ build/
 .idea/
 *.sublime-workspace
 *.sublime-project
+
+# Private source files (e.g. Freepik originals) - not for redistribution
+_private/

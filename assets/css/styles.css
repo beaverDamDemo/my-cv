@@ -22,7 +22,7 @@
 
 html,
 body {
-  font-family: 'ZdenkoFont2', 'Open Sans', sans-serif;
+  font-family: 'ZdenkoFont2', sans-serif;
 }
 body {
   margin: 0;
@@ -307,7 +307,7 @@ section:nth-child(2) .col.col-left img {
     var(--last-marble-opacity-delay);
 }
 body.font-mode {
-  font-family: 'Open Sans', Arial, Helvetica;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 23px;
 }
 
