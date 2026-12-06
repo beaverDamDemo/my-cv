@@ -11,34 +11,103 @@
     lastMarbleScale: 6.25,
     lastMarbleDuration: 2,
     closeButtonDelay: 3300,
+    // If the background SVG hasn't arrived by then, start the marbles anyway.
+    svgLoadTimeout: 5000,
   };
 
-  const s = Snap('#backgroundImage');
-  Snap.load('assets/images/background-01.svg', onSVGLoaded);
-
-  function onSVGLoaded(data) {
-    s.append(data);
-    $('#loader').removeClass('active');
-    $('#wrapper').removeClass('overlayed');
-    animateBgr(data);
-    animateMarbles();
+  /**
+   * Last-resort fallback: show the CV immediately, without any animation.
+   * Plain DOM only, because it must also work when jQuery failed to load.
+   */
+  function showCvWithoutAnimation(reason) {
+    console.error('[my-cv] Animation unavailable, showing CV directly.', reason);
+    const loader = document.getElementById('loader');
+    const wrapper = document.getElementById('wrapper');
+    const marbles = document.getElementById('marblesWrapper');
+    const main = document.querySelector('main');
+    if (loader) loader.classList.remove('active');
+    if (wrapper) wrapper.classList.remove('overlayed');
+    if (marbles) marbles.classList.add('hidden');
+    if (main) main.classList.add('active');
   }
 
-  function animateBgr(data) {
+  // The libraries come from CDNs; if any of them is missing, skip the animation.
+  const missingLibs = [
+    typeof window.jQuery === 'undefined' && 'jQuery',
+    typeof window.Snap === 'undefined' && 'Snap.svg',
+    typeof window.TweenMax === 'undefined' && 'GSAP (TweenMax)',
+  ].filter(Boolean);
+
+  if (missingLibs.length) {
+    showCvWithoutAnimation('Missing libraries: ' + missingLibs.join(', '));
+    return;
+  }
+
+  const s = Snap('#backgroundImage');
+  let animationStarted = false;
+  const svgTimeout = setTimeout(() => {
+    console.warn('[my-cv] Background SVG is taking too long, starting without it.');
+    startAnimation();
+  }, TIMING.svgLoadTimeout);
+
+  try {
+    Snap.load('assets/images/background-01.svg', onSVGLoaded);
+  } catch (err) {
+    console.error('[my-cv] Could not request background SVG.', err);
+    clearTimeout(svgTimeout);
+    startAnimation();
+  }
+
+  function onSVGLoaded(data) {
+    clearTimeout(svgTimeout);
+
+    // Snap.load calls back even on 404 / network errors, so check what we got.
+    if (data && typeof data.select === 'function' && data.select('rect#bgr')) {
+      try {
+        s.append(data);
+        animateBgr();
+      } catch (err) {
+        console.error('[my-cv] Background animation failed.', err);
+      }
+    } else {
+      console.error('[my-cv] Background SVG failed to load or is invalid.');
+    }
+
+    // No-op if the timeout already started it; the background just appears late.
+    startAnimation();
+  }
+
+  function startAnimation() {
+    if (animationStarted) return;
+    animationStarted = true;
+
+    $('#loader').removeClass('active');
+    $('#wrapper').removeClass('overlayed');
+    try {
+      animateMarbles();
+    } catch (err) {
+      showCvWithoutAnimation(err);
+    }
+  }
+
+  function animateBgr() {
     const bgr = Snap.select('rect#bgr');
-    const light1 = Snap.select('#kandelaber #light');
-    const light2 = Snap.select('#kandelaber #light-2');
+    // The lamp lights are decorative; animate them only if they exist.
+    const lights = [
+      Snap.select('#kandelaber #light'),
+      Snap.select('#kandelaber #light-2'),
+    ].filter(Boolean);
     const origColor = bgr.attr('fill');
-    const origLightColor = [light1.attr('fill'), light2.attr('fill')];
+    const origLightColors = lights.map((light) => light.attr('fill'));
 
     bgr.animate({ fill: '#333' }, TIMING.bgr);
-    light1.animate({ fill: '#8deff9' }, TIMING.bgr);
-    light2.animate({ fill: '#8deff9' }, TIMING.bgr);
+    lights.forEach((light) => light.animate({ fill: '#8deff9' }, TIMING.bgr));
 
     setTimeout(() => {
       bgr.animate({ fill: origColor }, TIMING.bgr);
-      light1.animate({ fill: origLightColor[0] }, TIMING.bgr);
-      light2.animate({ fill: origLightColor[1] }, TIMING.bgr);
+      lights.forEach((light, i) =>
+        light.animate({ fill: origLightColors[i] }, TIMING.bgr),
+      );
     }, TIMING.bgr);
 
     setTimeout(startLoop, 2 * TIMING.bgr);
@@ -240,7 +309,11 @@
     $toggleFontButton.removeClass('active hidden');
     $body.removeClass('font-mode');
     if (typeof animateMarbles === 'function') {
-      animateMarbles();
+      try {
+        animateMarbles();
+      } catch (err) {
+        showCvWithoutAnimation(err);
+      }
     }
   }
 
