@@ -1,53 +1,44 @@
+/**
+ * Scales the fixed-size page (#wrapper, 1024 x 1421 px) so it always fits the
+ * screen completely: as large as possible without overflowing, limited by the
+ * width or the height, whichever runs out first. The page is centered.
+ *
+ * Plain DOM (no jQuery), so it also works when the jQuery CDN fails.
+ */
 var ResizeToFullWindow = (function () {
   'use strict';
 
-  var $wrapper = $('#wrapper');
+  var PAGE_WIDTH = 1024;
+  var PAGE_HEIGHT = 1421;
+
+  var wrapper = document.getElementById('wrapper');
 
   function resizeWrapper() {
-    var width =
-      window.innerWidth ||
-      document.documentElement.clientWidth ||
-      document.body.clientWidth;
+    if (!wrapper) return;
 
-    var height =
-      window.innerHeight ||
-      document.documentElement.clientHeight ||
-      document.body.clientHeight;
+    // Layout viewport size: pinch-zooming does not change it, so zooming in on
+    // a phone magnifies the page instead of making it rescale itself.
+    var width = document.documentElement.clientWidth || window.innerWidth;
+    var height = document.documentElement.clientHeight || window.innerHeight;
 
-    var ratioWidth = width / 1024;
+    var scale = Math.min(width / PAGE_WIDTH, height / PAGE_HEIGHT);
 
-    $($wrapper[0]).css({
-      transform: 'scale(' + ratioWidth + ') translateX(-50%)',
-      '-webkit-transform': 'scale(' + ratioWidth + ') translateX(-50%)',
-      '-moz-transform': 'scale(' + ratioWidth + ') translateX(-50%)',
-      '-o-transform': 'scale(' + ratioWidth + ') translateX(-50%)',
-      '-ms-transform': 'scale(' + ratioWidth + ') translateX(-50%)',
-      left: '50%',
-    });
+    // Origin is the top-left corner (see #wrapper in styles.css); the translate
+    // runs in scaled coordinates, so -50% always centers the scaled page.
+    wrapper.style.transform = 'scale(' + scale + ') translate(-50%, -50%)';
   }
-  resizeWrapper();
 
-  function debounce(func, wait, immediate) {
+  function debounce(func, wait) {
     var timeout;
     return function () {
-      var context = this,
-        args = arguments;
-      var later = function () {
-        timeout = null;
-        if (!immediate) func.apply(context, args);
-      };
-      var callNow = immediate && !timeout;
       clearTimeout(timeout);
-      timeout = setTimeout(later, wait);
-      if (callNow) func.apply(context, args);
+      timeout = setTimeout(func, wait);
     };
   }
 
-  var myEfficientFn = debounce(function () {
-    resizeWrapper();
-  }, 50);
-
-  window.addEventListener('resize', myEfficientFn);
+  resizeWrapper();
+  // Covers window resizing, browser zoom (Ctrl +/-) and phone rotation.
+  window.addEventListener('resize', debounce(resizeWrapper, 50));
 
   return {
     scale: resizeWrapper,

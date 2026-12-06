@@ -25,6 +25,10 @@ body {
 body {
   margin: 0;
   padding: 0;
+  /* The page is scaled to fit the screen, so it never needs to scroll. */
+  overflow: hidden;
+  /* Fills the empty bands left and right (or above and below) of the page. */
+  background: #1f2a2e;
 }
 .disabled {
   pointer-events: none;
@@ -35,7 +39,7 @@ body {
 }
 #wrapper {
   position: absolute;
-  top: 0;
+  top: 50%;
   width: 1024px;
   height: 1421px;
   background-image: repeating-linear-gradient(
@@ -46,9 +50,11 @@ body {
     #2e8c45 40px
   );
   background-repeat: no-repeat;
-  overflow-x: scroll;
+  /* Clip things outside the page, e.g. marbles before they fall in. */
+  overflow: hidden;
   left: 50%;
-  transform: translateX(-50%);
+  /* Centered here; ResizeToFullWindow.js adds the scale that fits it to the screen. */
+  transform: translate(-50%, -50%);
   transform-origin: left top;
 }
 #backgroundImage {
