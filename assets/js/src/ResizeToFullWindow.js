@@ -1,15 +1,20 @@
 /**
- * Scales the fixed-size page (#wrapper, 1024 x 1421 px) so it always fits the
- * screen completely: as large as possible without overflowing, limited by the
- * width or the height, whichever runs out first. The page is centered.
+ * Scales the page (#wrapper) so the animated scene (1024 x 770 px, the
+ * background SVG) fits the screen completely: as large as possible, limited by
+ * the width or the height, whichever runs out first. It is centered
+ * horizontally and sits at the top. On a wide desktop screen it fills the
+ * height; on a portrait phone it fills the width.
+ *
+ * After scaling it fires a 'pagescaled' event on window, so app.js can refit
+ * the CV to the new screen height.
  *
  * Plain DOM (no jQuery), so it also works when the jQuery CDN fails.
  */
 var ResizeToFullWindow = (function () {
   'use strict';
 
-  var PAGE_WIDTH = 1024;
-  var PAGE_HEIGHT = 1421;
+  var SCENE_WIDTH = 1024;
+  var SCENE_HEIGHT = 770;
 
   var wrapper = document.getElementById('wrapper');
 
@@ -21,11 +26,14 @@ var ResizeToFullWindow = (function () {
     var width = document.documentElement.clientWidth || window.innerWidth;
     var height = document.documentElement.clientHeight || window.innerHeight;
 
-    var scale = Math.min(width / PAGE_WIDTH, height / PAGE_HEIGHT);
+    var scale = Math.min(width / SCENE_WIDTH, height / SCENE_HEIGHT);
+    var left = Math.max(0, (width - SCENE_WIDTH * scale) / 2);
 
-    // Origin is the top-left corner (see #wrapper in styles.css); the translate
-    // runs in scaled coordinates, so -50% always centers the scaled page.
-    wrapper.style.transform = 'scale(' + scale + ') translate(-50%, -50%)';
+    // Origin is the top-left corner (see #wrapper in styles.css).
+    wrapper.style.transform =
+      'translate(' + left + 'px, 0) scale(' + scale + ')';
+
+    window.dispatchEvent(new Event('pagescaled'));
   }
 
   function debounce(func, wait) {

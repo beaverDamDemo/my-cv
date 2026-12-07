@@ -22,13 +22,26 @@ html,
 body {
   font-family: 'ZdenkoFont2', sans-serif;
 }
+html {
+  /* The scene always fits the screen; only the grown CV below it scrolls. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* Keep the width constant when the scrollbar appears, so the page doesn't shift. */
+  scrollbar-gutter: stable;
+}
 body {
   margin: 0;
   padding: 0;
-  /* The page is scaled to fit the screen, so it never needs to scroll. */
-  overflow: hidden;
-  /* Fills the empty bands left and right (or above and below) of the page. */
+  /* Fills the bands beside the scene (wide screens). */
   background: #1f2a2e;
+}
+/* Screen narrower than the scene's shape (portrait phone): the scene fills the
+   width and leaves space below it. Continue the scene's footpath down there
+   (#9b9778, the bottom strip of background-01.svg) instead of a hard edge. */
+@media (max-aspect-ratio: 1024/770) {
+  body {
+    background: #9b9778;
+  }
 }
 .disabled {
   pointer-events: none;
@@ -39,22 +52,14 @@ body {
 }
 #wrapper {
   position: absolute;
-  top: 50%;
+  top: 0;
+  left: 0;
   width: 1024px;
-  height: 1421px;
-  background-image: repeating-linear-gradient(
-    45deg,
-    #56a34b,
-    #56a34b 20px,
-    #2e8c45 20px,
-    #2e8c45 40px
-  );
-  background-repeat: no-repeat;
+  /* The scene (background SVG). app.js makes it taller while the full-size CV is shown. */
+  height: 770px;
   /* Clip things outside the page, e.g. marbles before they fall in. */
   overflow: hidden;
-  left: 50%;
-  /* Centered here; ResizeToFullWindow.js adds the scale that fits it to the screen. */
-  transform: translate(-50%, -50%);
+  /* ResizeToFullWindow.js positions and scales it to fit the screen. */
   transform-origin: left top;
 }
 #backgroundImage {
@@ -62,7 +67,7 @@ body {
   left: 0;
   top: 0;
   width: 100%;
-  height: 100%;
+  height: 770px;
 }
 .monster {
   position: absolute;
@@ -350,7 +355,8 @@ body.font-mode main {
     transform: translateX(-50%);
     width: 100%;
     max-width: 960px;
-    height: 960px;
+    height: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: center;

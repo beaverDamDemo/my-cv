@@ -23,6 +23,65 @@
     cvDropDistance: 652,
   };
 
+  // Height of the animated scene (background SVG), see #wrapper in styles.css.
+  const SCENE_HEIGHT = 770;
+  const CV_BOTTOM_MARGIN = 15;
+
+  // Plain DOM helpers below: they are also used by the no-animation fallback.
+
+  /**
+   * How much the CV has to shrink so all of it fits on the screen without
+   * scrolling (1 = full size, never enlarged). On a desktop that is limited by
+   * the screen height; on a portrait phone the screen is tall enough for the
+   * full-size CV.
+   */
+  function getCvFitScale() {
+    const main = document.querySelector('main');
+    const wrapper = document.getElementById('wrapper');
+    if (!main || !wrapper || !main.offsetHeight) return 1;
+    // How much ResizeToFullWindow.js scaled the page: on-screen width / layout width.
+    const pageScale =
+      wrapper.getBoundingClientRect().width / wrapper.offsetWidth || 1;
+    // Visible screen height, in #wrapper pixels.
+    const screenHeight = document.documentElement.clientHeight / pageScale;
+    // offset* values ignore transforms, so these are the full-size CV's values.
+    const available = screenHeight - main.offsetTop - CV_BOTTOM_MARGIN;
+    return Math.max(0.1, Math.min(1, available / main.offsetHeight));
+  }
+
+  /**
+   * #wrapper is as tall as the scene, or as tall as the shown CV (at cvScale)
+   * if that hangs below the scene, e.g. on a portrait phone.
+   */
+  function setWrapperHeight(cvScale) {
+    const wrapper = document.getElementById('wrapper');
+    const main = document.querySelector('main');
+    if (!wrapper) return;
+    let height = SCENE_HEIGHT;
+    if (cvScale && main) {
+      height = Math.max(
+        SCENE_HEIGHT,
+        Math.ceil(main.offsetTop + main.offsetHeight * cvScale + CV_BOTTOM_MARGIN),
+      );
+    }
+    wrapper.style.height = height + 'px';
+  }
+
+  /** Show the whole CV shrunk to fit the screen, top edge in place, centered. */
+  function fitCvToScreen() {
+    const main = document.querySelector('main');
+    if (!main) return;
+    const scale = getCvFitScale();
+    if (window.TweenMax) {
+      // GSAP owns <main>'s transform during the animation, so let it set this too.
+      TweenMax.set(main, { x: 0, y: 0, scale, transformOrigin: '50% 0' });
+    } else {
+      main.style.transformOrigin = '50% 0';
+      main.style.transform = 'scale(' + scale + ')';
+    }
+    setWrapperHeight(scale);
+  }
+
   /**
    * Last-resort fallback: show the CV immediately, without any animation.
    * Plain DOM only, because it must also work when jQuery failed to load.
@@ -40,6 +99,14 @@
       // Drop any half-finished marble transform / circle crop.
       main.removeAttribute('style');
       main.classList.add('active');
+    }
+    fitCvToScreen();
+    // Refit when the page gets its scale (ResizeToFullWindow.js loads after
+    // this script) or is resized, and when the custom font arrives (it changes
+    // the CV's height).
+    window.addEventListener('pagescaled', fitCvToScreen);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(fitCvToScreen, () => {});
     }
   }
 
@@ -241,6 +308,9 @@
     // Always start from a clean state, also when a restart arrives mid-animation.
     $main.removeClass('active');
     $closeButton.addClass('hidden');
+    cvRevealed = false;
+    setWrapperHeight(null);
+    window.scrollTo(0, 0);
     resetMarbles();
 
     const $marbles = $('.marble');
@@ -255,6 +325,11 @@
     const main = $main[0];
     const state = getCvMarbleState();
     const clip = { bottom: state.clipBottom, radius: state.radius };
+    // Grow into the CV shrunk to fit the screen. The transform origin is the
+    // centre of the CV's top square (see getCvMarbleState), so move up by what
+    // the shrinking takes off above it, to keep the CV's top edge in place.
+    const fitScale = getCvFitScale();
+    const fitY = -state.radius * (1 - fitScale);
     const tl = new TimelineMax({ delay });
 
     tl.to(main, TIMING.marbleDrop, {
@@ -263,7 +338,9 @@
       onStart: () => $main.addClass('active'),
     })
       .addLabel('grow')
-      .to(main, TIMING.lastMarbleDuration, { x: 0, y: 0, scale: 1 }, 'grow')
+      // Make room below the scene for the CV that is about to grow.
+      .call(() => setWrapperHeight(fitScale), null, null, 'grow')
+      .to(main, TIMING.lastMarbleDuration, { x: 0, y: fitY, scale: fitScale }, 'grow')
       .to(
         clip,
         TIMING.lastMarbleDuration,
@@ -279,9 +356,12 @@
     return tl;
   }
 
+  let cvRevealed = false;
+
   function onCvRevealed() {
-    // Remove transform and crop so the text renders crisply and the page is plain HTML again.
-    TweenMax.set($main[0], { clearProps: 'transform,transformOrigin' });
+    cvRevealed = true;
+    // Same look as the end of the animation, with a simpler origin for refitting later.
+    fitCvToScreen();
     $main[0].style.clipPath = '';
     $main[0].style.webkitClipPath = '';
     $closeButton.removeClass('hidden');
@@ -393,6 +473,9 @@
     $(this).addClass('hidden');
     $toggleFontButton.removeClass('active');
     $marblesWrapper.addClass('hidden');
+    cvRevealed = false;
+    setWrapperHeight(null);
+    window.scrollTo(0, 0);
 
     setTimeout(showReplayEnvelope, TIMING.closeButtonDelay);
   });
@@ -406,6 +489,13 @@
     e.preventDefault();
     $toggleFontButton.toggleClass('selected-option-b');
     $body.toggleClass('font-mode');
+    // The other font changes the CV's height.
+    if (cvRevealed) fitCvToScreen();
+  });
+
+  // Window resized or phone rotated: refit the CV to the new screen height.
+  window.addEventListener('pagescaled', () => {
+    if (cvRevealed) fitCvToScreen();
   });
 
   function replay() {
