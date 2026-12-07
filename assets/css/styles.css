@@ -164,10 +164,16 @@ section {
   min-width: 300px;
 }
 section p,
+section h1,
 section h3,
 section ul {
   margin-top: 0.25em;
   margin-bottom: 0.25em;
+}
+/* The name is the page heading (for screen readers), styled like the other lines. */
+section h1 {
+  font-size: 1em;
+  font-weight: normal;
 }
 section > .col-left > img {
   height: 144px;
@@ -237,6 +243,11 @@ table td,
 table th {
   border: 1px solid navy;
 }
+/* Language names are row headers for screen readers, styled like plain cells. */
+table th[scope='row'] {
+  font-weight: normal;
+  text-align: left;
+}
 section:nth-child(2) .col.col-left img {
   width: 180px;
   max-width: 100%;
@@ -247,6 +258,10 @@ section:nth-child(2) .col.col-left img {
   margin-bottom: 0;
 }
 .closeButton {
+  /* A real <button>: drop the browser's button look. */
+  padding: 0;
+  border: 0;
+  background: none;
   position: absolute;
   right: 105px;
   top: 40px;
@@ -261,6 +276,7 @@ section:nth-child(2) .col.col-left img {
   transition: transform var(--close-button-transition);
 }
 .closeButton .inner {
+  display: block;
   position: relative;
   width: 48px;
   height: 48px;
@@ -320,6 +336,29 @@ section:nth-child(2) .col.col-left img {
   transform-origin: 0 0;
   pointer-events: none;
 }
+/* Visible keyboard focus (mouse clicks don't show it). */
+.closeButton:focus-visible,
+#toggle-font-button:focus-visible,
+#replay-button:focus-visible,
+.replay-container a:focus-visible {
+  outline: 3px solid #ffcc70;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* People who ask their system for less motion get the end states without
+   animating (app.js also skips the marbles and shows the CV directly). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body.font-mode {
   font-family: Arial, Helvetica, sans-serif;
   font-size: 23px;

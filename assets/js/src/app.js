@@ -24,6 +24,7 @@
   };
 
   // Height of the animated scene (background SVG), see #wrapper in styles.css.
+  const SCENE_WIDTH = 1024;
   const SCENE_HEIGHT = 770;
   const CV_BOTTOM_MARGIN = 15;
 
@@ -37,13 +38,15 @@
    */
   function getCvFitScale() {
     const main = document.querySelector('main');
-    const wrapper = document.getElementById('wrapper');
-    if (!main || !wrapper || !main.offsetHeight) return 1;
-    // How much ResizeToFullWindow.js scaled the page: on-screen width / layout width.
-    const pageScale =
-      wrapper.getBoundingClientRect().width / wrapper.offsetWidth || 1;
+    if (!main || !main.offsetHeight) return 1;
+    // The page scale, by the same rule as ResizeToFullWindow.js (scene fits the
+    // screen). Computed here, so it doesn't matter whether that script has
+    // already rescaled the page for the current window size.
+    const screenWidth = document.documentElement.clientWidth || window.innerWidth;
+    const screenHeightPx = document.documentElement.clientHeight || window.innerHeight;
+    const pageScale = Math.min(screenWidth / SCENE_WIDTH, screenHeightPx / SCENE_HEIGHT);
     // Visible screen height, in #wrapper pixels.
-    const screenHeight = document.documentElement.clientHeight / pageScale;
+    const screenHeight = screenHeightPx / pageScale;
     // offset* values ignore transforms, so these are the full-size CV's values.
     const available = screenHeight - main.offsetTop - CV_BOTTOM_MARGIN;
     return Math.max(0.1, Math.min(1, available / main.offsetHeight));
@@ -130,6 +133,29 @@
   const $replayEnvelope = $('.replay-envelope');
   const $body = $('body');
 
+  // The system setting "reduce motion" (Windows: Animation effects off,
+  // iOS/Android: Reduce motion / Remove animations): skip to the end states.
+  const reducedMotion =
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /**
+   * Show or hide a control. Hidden ones are also disabled, so the keyboard
+   * (Tab) and screen readers skip them.
+   */
+  function showCloseButton(shown) {
+    $closeButton.toggleClass('hidden', !shown).prop('disabled', !shown);
+  }
+  function showToggleFontButton(shown) {
+    $toggleFontButton.toggleClass('active', shown).prop('disabled', !shown);
+  }
+  function setFontMode(on) {
+    $body.toggleClass('font-mode', on);
+    $toggleFontButton
+      .toggleClass('selected-option-b', on)
+      .attr('aria-pressed', on ? 'true' : 'false');
+  }
+
   /* ---------------------------------------------------------------------- */
   /* Background                                                             */
   /* ---------------------------------------------------------------------- */
@@ -156,7 +182,8 @@
     if (data && typeof data.select === 'function' && data.select('rect#bgr')) {
       try {
         s.append(data);
-        animateBgr();
+        // The slow day/night colour fade is motion too.
+        if (!reducedMotion) animateBgr();
       } catch (err) {
         console.error('[my-cv] Background animation failed.', err);
       }
@@ -307,7 +334,7 @@
   window.animateMarbles = function () {
     // Always start from a clean state, also when a restart arrives mid-animation.
     $main.removeClass('active');
-    $closeButton.addClass('hidden');
+    showCloseButton(false);
     cvRevealed = false;
     setWrapperHeight(null);
     window.scrollTo(0, 0);
@@ -318,6 +345,11 @@
       marbleTimelines.push(animateDecorativeMarble(this, index));
     });
     marbleTimelines.push(animateCvMarble($marbles.length));
+
+    if (reducedMotion) {
+      // Jump every timeline to its end; that also runs onCvRevealed.
+      marbleTimelines.forEach((tl) => tl.progress(1));
+    }
   };
 
   /** The real CV: falls as a marble, then grows into the full page. */
@@ -328,8 +360,14 @@
     // Grow into the CV shrunk to fit the screen. The transform origin is the
     // centre of the CV's top square (see getCvMarbleState), so move up by what
     // the shrinking takes off above it, to keep the CV's top edge in place.
-    const fitScale = getCvFitScale();
-    const fitY = -state.radius * (1 - fitScale);
+    // Measured when the growing starts, not now: the custom font or the window
+    // size may still change before then.
+    const grow = { scale: 1, y: 0 };
+    function measureGrowTarget() {
+      grow.scale = getCvFitScale();
+      grow.y = -state.radius * (1 - grow.scale);
+      setWrapperHeight(grow.scale);
+    }
     const tl = new TimelineMax({ delay });
 
     tl.to(main, TIMING.marbleDrop, {
@@ -339,8 +377,15 @@
     })
       .addLabel('grow')
       // Make room below the scene for the CV that is about to grow.
-      .call(() => setWrapperHeight(fitScale), null, null, 'grow')
-      .to(main, TIMING.lastMarbleDuration, { x: 0, y: fitY, scale: fitScale }, 'grow')
+      .call(measureGrowTarget, null, null, 'grow')
+      // Function-based values: GSAP reads them when this tween starts, i.e. right
+      // after measureGrowTarget has run.
+      .to(
+        main,
+        TIMING.lastMarbleDuration,
+        { x: 0, y: () => grow.y, scale: () => grow.scale },
+        'grow',
+      )
       .to(
         clip,
         TIMING.lastMarbleDuration,
@@ -364,8 +409,8 @@
     fitCvToScreen();
     $main[0].style.clipPath = '';
     $main[0].style.webkitClipPath = '';
-    $closeButton.removeClass('hidden');
-    $toggleFontButton.addClass('active');
+    showCloseButton(true);
+    showToggleFontButton(true);
   }
 
   /** The decorative marbles: fall, squash and bounce, roll right, drop off and fade. */
@@ -470,26 +515,29 @@
   $closeButton.on('click', function () {
     $main.removeClass('active');
     $monster.addClass('active');
-    $(this).addClass('hidden');
-    $toggleFontButton.removeClass('active');
+    showCloseButton(false);
+    showToggleFontButton(false);
     $marblesWrapper.addClass('hidden');
     cvRevealed = false;
     setWrapperHeight(null);
     window.scrollTo(0, 0);
 
-    setTimeout(showReplayEnvelope, TIMING.closeButtonDelay);
+    // With reduced motion there is no monster walk to wait for.
+    setTimeout(showReplayEnvelope, reducedMotion ? 300 : TIMING.closeButtonDelay);
   });
 
   function showReplayEnvelope() {
     $monster.removeClass('active');
     $replayEnvelope.addClass('active');
+    // The close button that had the focus is gone; continue at the replay button.
+    $('#replay-button').trigger('focus');
   }
 
   $toggleFontButton.on('click', function (e) {
     e.preventDefault();
-    $toggleFontButton.toggleClass('selected-option-b');
-    $body.toggleClass('font-mode');
-    // The other font changes the CV's height.
+    setFontMode(!$body.hasClass('font-mode'));
+    // The other font changes the CV's height (also caught by the ResizeObserver
+    // below; this covers browsers without it).
     if (cvRevealed) fitCvToScreen();
   });
 
@@ -497,12 +545,20 @@
   window.addEventListener('pagescaled', () => {
     if (cvRevealed) fitCvToScreen();
   });
+  // The CV's own size changed while it is shown, e.g. the custom font arrived
+  // late or the other font was chosen. (Its transform doesn't count as a resize.)
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (cvRevealed) fitCvToScreen();
+    }).observe($main[0]);
+  }
 
   function replay() {
     $replayEnvelope.removeClass('active');
     $marblesWrapper.removeClass('hidden');
-    $toggleFontButton.removeClass('active hidden selected-option-b');
-    $body.removeClass('font-mode');
+    showToggleFontButton(false);
+    $toggleFontButton.removeClass('hidden');
+    setFontMode(false);
     try {
       animateMarbles();
     } catch (err) {
